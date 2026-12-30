@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — milestone 2 (tested in Logic 2026-12-29: works; the other Mac not reported yet)
+## 0.2.0 — milestone 2 (tested in Logic on both Macs 2026-12-29: works)
 
 - 20 factory presets beside Init, on the panel and in Logic's own list: drones, rungler patterns, five loops, tempo-synced, playable and
   noisy ones, and four made for Furious Bongos, 8-Bit Cyfucked, Betongeist and Anamnesis. All as loud as Init within 1 dB.
