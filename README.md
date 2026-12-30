@@ -8,7 +8,7 @@ used only to understand what the controls do.
 
 In Logic: **AU Instruments > particledots > My Man Colin** (on a Software Instrument track). It sounds as soon as it is loaded.
 
-Status: **0.1.0, milestone 1 of 2: finished. Tested in Logic on 2026-12-29: works.** Next: milestone 2 (presets and the user guide).
+Status: **0.1.0, milestone 1 of 2: finished. Tested in Logic on both Macs on 2026-12-29: works.** Next: milestone 2 (presets and the user guide).
 
 ## Installing
 
@@ -140,7 +140,8 @@ AU type `aumu`, plugin code `Mcln` (used by no other particledots plugin), manuf
 
 ## Test results
 
-**0.1.0, milestone 1 (Bryn, in Logic, 2026-12-29): every step works.** It installs, loads and drones at once without a note; no
+**0.1.0, milestone 1 (Bryn, in Logic on both Macs, 2026-12-29): every step works.** Logic's CPU meter stayed under 10% on the Intel
+Mac. It installs, loads and drones at once without a note; no
 issues while it runs with the panel open; Hold repeats a short pattern and then moves on; Offset is wildest in the middle and
 loops at both ends; the endless reverb rings on without getting louder; Init, Keys and notes work; two bounces of the same bars
 sound the same; everything is as it was after saving and reopening. Bryn's verdict: "nothing wrong - ugly yes, but beautiful in
