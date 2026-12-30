@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — milestone 1 (built and checked by machine; not yet tested in Logic)
+## 0.1.0 — milestone 1 (tested in Logic 2026-12-29: works)
 
 - The whole instrument: Osc 1 (16 waves, X-fade), Osc 2 (Fold, Overtones), each bent by the other, the LFO and the rungler.
 - The rungler: 8 stages, data from Osc 1, clock from Osc 2 or the LFO, Offset, Hold.

@@ -8,7 +8,7 @@ used only to understand what the controls do.
 
 In Logic: **AU Instruments > particledots > My Man Colin** (on a Software Instrument track). It sounds as soon as it is loaded.
 
-Status: **0.1.0, milestone 1 of 2: built and checked by machine, not yet tested in Logic.**
+Status: **0.1.0, milestone 1 of 2: finished. Tested in Logic on 2026-12-29: works.** Next: milestone 2 (presets and the user guide).
 
 ## Installing
 
@@ -138,6 +138,18 @@ All 44 controls are fixed from 0.1.0 (ids, order, ranges, menus), so automation 
 AU type `aumu`, plugin code `Mcln` (used by no other particledots plugin), manufacturer `Pdot`, bundle id
 `com.particledots.mymancolin`, file name `MyManColin.component`.
 
+## Test results
+
+**0.1.0, milestone 1 (Bryn, in Logic, 2026-12-29): every step works.** It installs, loads and drones at once without a note; no
+issues while it runs with the panel open; Hold repeats a short pattern and then moves on; Offset is wildest in the middle and
+loops at both ends; the endless reverb rings on without getting louder; Init, Keys and notes work; two bounces of the same bars
+sound the same; everything is as it was after saving and reopening. Bryn's verdict: "nothing wrong - ugly yes, but beautiful in
+its ugliness".
+
+The tested build is commit `9f93883`, Actions run 52642620982: engine test 218 checks on Linux and on a Mac, Apple Silicon and
+Intel give the same samples, plugin-layer check 247 checks, auval succeeded as Apple Silicon and as Intel code, pluginval level 5
+passed (AU and VST3).
+
 ## Reused code (all from particledots repos)
 
 - **TESALATOR**: the repo layout, workflow, check program, plugin wrapper and panel controls, the wavefolder and the smoothing of
@@ -149,5 +161,5 @@ Built with JUCE. Fonts: Marcellus and Space Grotesk (SIL Open Font License, in `
 
 ## Milestones
 
-1. **0.1.0**: the whole instrument with its complete control list, the real panel, the installer.
+1. **0.1.0**: the whole instrument with its complete control list, the real panel, the installer. Done.
 2. **0.2.0**: factory presets (some with other particledots plugins), level matched; what the first test turns up; the user guide.
