@@ -1,0 +1,44 @@
+0 pitch1 v1 | Osc 1 Pitch | range -48.0000..120.0000 step 0.0000 skew 1.0000 | default 45.0000
+1 fine1 v1 | Osc 1 Fine | range -1.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0000
+2 keys1 v1 | Osc 1 Keys | range 0.0000..1.0000 step 1.0000 skew 1.0000 | default 0.0000 | switch
+3 wave v1 | Osc 1 Wave | range 0.0000..15.0000 step 1.0000 skew 1.0000 | default 3.0000 | choices 1 Sine;2 Triangle;3 Organ;4 Hollow;5 Soft saw;6 Saw;7 Square;8 Thin;9 Ah;10 Oo;11 Ee;12 Glass;13 Comb;14 Rust;15 Rasp;16 Static
+4 xfade v1 | Osc 1 X-Fade | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.3500
+5 cross1 v1 | Osc 1 from Osc 2 | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.2000
+6 lfo1 v1 | Osc 1 from LFO | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0000
+7 rung1 v1 | Osc 1 from Rungler | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.4500
+8 pitch2 v1 | Osc 2 Pitch | range -48.0000..120.0000 step 0.0000 skew 1.0000 | default -4.0000
+9 fine2 v1 | Osc 2 Fine | range -1.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0000
+10 keys2 v1 | Osc 2 Keys | range 0.0000..1.0000 step 1.0000 skew 1.0000 | default 0.0000 | switch
+11 fold v1 | Osc 2 Fold | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.4000
+12 overtones v1 | Osc 2 Overtones | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.3000
+13 cross2 v1 | Osc 2 from Osc 1 | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.1500
+14 lfo2 v1 | Osc 2 from LFO | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0000
+15 rung2 v1 | Osc 2 from Rungler | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.4200
+16 offset v1 | Rungler Offset | range -1.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0000
+17 hold v1 | Rungler Hold | range 0.0000..1.0000 step 1.0000 skew 1.0000 | default 0.0000 | switch
+18 clock v1 | Rungler Clock | range 0.0000..1.0000 step 1.0000 skew 1.0000 | default 1.0000 | choices LFO;Osc 2
+19 lfoRate v1 | LFO Rate | range 0.0100..50.0000 step 0.0000 skew 0.1767 | default 0.4000
+20 lfoWave v1 | LFO Wave | range 0.0000..6.0000 step 1.0000 skew 1.0000 | default 6.0000 | choices Sine;Triangle;Ramp up;Ramp down;Square;Random steps;Random slopes
+21 lfoSync v1 | LFO Sync | range 0.0000..1.0000 step 1.0000 skew 1.0000 | default 0.0000 | switch
+22 lfoLength v1 | LFO Length | range 0.0000..16.0000 step 1.0000 skew 1.0000 | default 11.0000 | choices 8 bars;4 bars;2 bars;1 bar;1/2 dot;1/2;1/2 trip;1/4 dot;1/4;1/4 trip;1/8 dot;1/8;1/8 trip;1/16 dot;1/16;1/16 trip;1/32
+23 mix1 v1 | Osc 1 Level | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.7500
+24 mixPulse v1 | Pulse Level | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.2000
+25 mixXor v1 | XOR Level | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0000
+26 mixNoise v1 | Noise Level | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0600
+27 mix2 v1 | Osc 2 Level | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.4500
+28 cut v1 | Filter Cut | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.5500
+29 reso v1 | Filter Reso | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.4500
+30 rungFilter v1 | Filter from Rungler | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.4000
+31 lfoFilter v1 | Filter from LFO | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.3000
+32 play v1 | Play | range 0.0000..1.0000 step 1.0000 skew 1.0000 | default 0.0000 | choices Drone;Notes
+33 glide v1 | Glide | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.0000
+34 attack v1 | Attack | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.1000
+35 release v1 | Release | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.6000
+36 jack v1 | Side Chain Into | range 0.0000..7.0000 step 1.0000 skew 1.0000 | default 0.0000 | choices Off;Osc 1 CV;Osc 2 CV;Data;Clock;Filter in;Filter CV;Reverb in
+37 scGain v1 | Side Chain Gain | range -24.0000..24.0000 step 0.0000 skew 1.0000 | default 0.0000
+38 decay v1 | Reverb Decay | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.5500
+39 reverb v1 | Reverb | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.3500
+40 grit v1 | Grit | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.1500
+41 level v1 | Level | range 0.0000..1.0000 step 0.0000 skew 1.0000 | default 0.5000
+42 restart v1 | Restart with Play | range 0.0000..1.0000 step 1.0000 skew 1.0000 | default 1.0000 | switch
+43 quality v1 | Quality | range 0.0000..2.0000 step 1.0000 skew 1.0000 | default 1.0000 | choices 2x;4x;8x
