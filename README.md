@@ -8,7 +8,8 @@ used only to understand what the controls do.
 
 In Logic: **AU Instruments > particledots > My Man Colin** (on a Software Instrument track). It sounds as soon as it is loaded.
 
-Status: **0.2.0 (20 presets), milestone 2 of 2: built, waiting for its test in Logic.** 0.1.0 (milestone 1) was tested in Logic on both Macs on 2026-12-29: works.
+Status: **0.2.0 (20 presets), milestone 2 of 2: finished. Tested in Logic on 2026-12-29: works** (on one Mac; the quick check on the other
+Mac is not reported yet). 0.1.0 (milestone 1) was tested in Logic on both Macs on 2026-12-29: works.
 
 ## Installing
 
@@ -181,6 +182,14 @@ AU type `aumu`, plugin code `Mcln` (used by no other particledots plugin), manuf
 
 ## Test results
 
+**0.2.0, milestone 2 (Bryn, in Logic, 2026-12-29): every step works.** A project saved with 0.1.0 sounds the same and says Custom; all 20
+presets play without issues; Quality and Restart with Play stay as they were set; a preset chosen in Logic's own list shows on the panel;
+the bongos step the pattern in Bongo Clock; the preset's name and a knob turned since are there after saving and reopening. Bryn's
+verdict: "what an interesting sound this is". Not reported yet: the quick check on the other Mac.
+
+The tested build is commit `ceb77e0`, Actions run 52663219186: engine test 630 checks on Linux and on a Mac, Apple Silicon and Intel give
+the same samples, plugin-layer check 474 checks, auval succeeded as Apple Silicon and as Intel code, pluginval level 5 passed (AU and VST3).
+
 **0.1.0, milestone 1 (Bryn, in Logic on both Macs, 2026-12-29): every step works.** Logic's CPU meter stayed under 10% on the Intel
 Mac. It installs, loads and drones at once without a note; no
 issues while it runs with the panel open; Hold repeats a short pattern and then moves on; Offset is wildest in the middle and
@@ -204,4 +213,4 @@ Built with JUCE. Fonts: Marcellus and Space Grotesk (SIL Open Font License, in `
 ## Milestones
 
 1. **0.1.0**: the whole instrument with its complete control list, the real panel, the installer. Done.
-2. **0.2.0**: factory presets (some with other particledots plugins), level matched; the user guide.
+2. **0.2.0**: factory presets (some with other particledots plugins), level matched. Done.
