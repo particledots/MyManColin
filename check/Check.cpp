@@ -4,7 +4,10 @@
 //      menu lists). From 0.1.0 on nothing may be renamed, reordered, re-ranged or removed; new controls only at the end.
 //   2. Saved projects: this version's state comes back exactly (with the zoom), and a project saved by every earlier
 //      version (golden/state-<version>.xml, written once by that version) loads with every control as it was saved.
-//   3. Init sets every control to its default except Restart with Play and Quality.
+//      A project saved by 0.1.0 plays, sample for sample, what the frozen 0.1.0 engine plays, and its preset reads "Custom".
+//   3. Init sets every control to its default except Restart with Play and Quality. Every other preset sets what the engine's
+//      list says, never those two; the chosen one is saved with the project; opening a project never loads one; a preset
+//      chosen at any moment starts with the same pattern.
 //   4. It drones without a note; the same bounce twice is the same, sample for sample, also after other playing.
 //   5. MIDI, Logic's tempo and the side chain arrive.
 //   6. The panel: opens at every zoom with the right window size; the title fits between its ornaments (measured in the
@@ -18,6 +21,7 @@
 
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include <colin010/Engine.h>
 
 #include <algorithm>
 #include <chrono>
@@ -43,7 +47,7 @@ static int checks = 0, failures = 0;
     } while (0)
 
 static constexpr int kShippedControls = 44;                   // 0.1.0
-static const char* const kVersions[] = { "0.1.0" };           // every version whose saved state is stored in golden/
+static const char* const kVersions[] = { "0.1.0", "0.2.0" };           // every version whose saved state is stored in golden/
 
 static std::vector<juce::RangedAudioParameter*> allParams (ColinAudioProcessor& proc)
 {
@@ -124,6 +128,9 @@ static void writeGolden (const juce::File& goldenDir)
     std::mt19937 g (2026u);
     for (auto* p : allParams (proc))
         p->setValueNotifyingHost (std::uniform_real_distribution<float> (0.0f, 1.0f) (g));
+    proc.setCurrentProgram (8);          // then the knobs are turned: the preset's name stays, the values are the knobs'
+    for (auto* p : allParams (proc))
+        p->setValueNotifyingHost (std::uniform_real_distribution<float> (0.0f, 1.0f) (g));
     proc.setZoom (3);
     juce::MemoryBlock block;
     proc.getStateInformation (block);
@@ -158,12 +165,19 @@ static void testSavedProjects (const juce::File& goldenDir)
         std::mt19937 g (31u);
         for (auto* p : allParams (a)) p->setValueNotifyingHost (std::uniform_real_distribution<float> (0.0f, 1.0f) (g));
         a.setZoom (4);
+        CHECK (a.shownPreset() == 0, "a fresh one shows Init");
         juce::MemoryBlock block;
         a.getStateInformation (block);
         ColinAudioProcessor b;
         b.setStateInformation (block.getData(), (int) block.getSize());
         compareAll (a, b, "project saved by this version");
         CHECK (b.getZoom() == 4, "zoom saved with the project (%d)", b.getZoom());
+        // the preset chosen last, and knobs turned since
+        a.setCurrentProgram (17); set (a, "cut", 0.123f);
+        a.getStateInformation (block);
+        b.setStateInformation (block.getData(), (int) block.getSize());
+        compareAll (a, b, "project with a preset");
+        CHECK (b.shownPreset() == 17 && b.getCurrentProgram() == 17 && std::fabs (b.readParams().cut - 0.123f) < 1.0e-5f, "the preset's name is saved, a knob turned since stays turned");
     }
     // Every earlier version: its stored state file, loaded control by control
     for (const char* version : kVersions)
@@ -186,6 +200,15 @@ static void testSavedProjects (const juce::File& goldenDir)
             if (std::fabs (realValue (p) - want) > 1.0e-4f) { ++wrong; std::printf ("  %s: %s is %g, saved %g\n", version, p->paramID.toRawUTF8(), realValue (p), want); }
         }
         CHECK (checked >= kShippedControls && wrong == 0, "project saved by %s: %d controls restored, %d wrong", version, checked, wrong);
+        const bool before = juce::String (version) == "0.1.0";
+        CHECK (loaded.shownPreset() == (before ? -1 : 8) && loaded.getCurrentProgram() == (before ? 0 : 8), "%s: the preset shown (%d)", version, loaded.shownPreset());
+        juce::MemoryBlock again;                                // saved again it is still the same
+        loaded.getStateInformation (again);
+        ColinAudioProcessor twice;
+        twice.setCurrentProgram (3);
+        twice.setStateInformation (again.getData(), (int) again.getSize());
+        compareAll (loaded, twice, "opened, saved and opened again");
+        CHECK (twice.shownPreset() == loaded.shownPreset(), "%s: the preset shown after saving again", version);
         CHECK (loaded.getZoom() == (xml->hasAttribute ("zoom") ? xml->getIntAttribute ("zoom") : ColinAudioProcessor::kDefaultZoom), "%s: zoom", version);
         std::printf ("saved project of %s: %d controls restored exactly\n", version, checked);
     }
@@ -202,7 +225,7 @@ static void testInit()
     ColinAudioProcessor proc;
     std::mt19937 g (100u);
     int wrong = 0;
-    CHECK (proc.getNumPrograms() == 1 && proc.getProgramName (0) == "Init", "one program, Init");
+    CHECK (proc.getNumPrograms() == 21 && proc.getProgramName (0) == "Init", "21 programs, the first is Init");
     for (auto* p : allParams (proc)) p->setValueNotifyingHost (std::uniform_real_distribution<float> (0.0f, 1.0f) (g));
     set (proc, "quality", 2.0f); set (proc, "restart", 0.0f);
     proc.setCurrentProgram (0);
@@ -580,6 +603,167 @@ static void testPanel()
     CHECK (proc.getZoom() == 3 && ed->getWidth() == juce::roundToInt (panelW * 1.5f), "choosing Zoom 150%% resizes the window (%d)", ed->getWidth());
 }
 
+// ------------------------------------------------------------------------------------------------ 3b. presets, old projects
+
+static void testPresets()
+{
+    ColinAudioProcessor proc;
+    std::mt19937 g (55u);
+    int wrong = 0, touched = 0;
+    for (int i = 0; i < proc.getNumPrograms(); ++i)
+    {
+        CHECK (proc.getProgramName (i) == presets::kInfo[i].name, "name of %d", i);
+        for (auto* p : allParams (proc)) p->setValueNotifyingHost (std::uniform_real_distribution<float> (0.0f, 1.0f) (g));
+        const float quality = (float) (i % 3), restart = (float) (i % 2);
+        set (proc, "quality", quality); set (proc, "restart", restart);
+        proc.setCurrentProgram (i);
+        if (realValue (param (proc, "quality")) != quality || realValue (param (proc, "restart")) != restart) ++touched;
+        // against a second way of filling in the controls: a saved project with the engine's values
+        const Params a = proc.readParams(), b = presets::get (i);
+        const float x[] = { a.pitch1, a.fine1, (float) a.keys1, (float) a.wave, a.xfade, a.cross1, a.lfo1, a.rung1, a.pitch2, a.fine2, (float) a.keys2, a.fold, a.overtones, a.cross2, a.lfo2, a.rung2,
+                            a.offset, (float) a.hold, (float) a.clock, a.lfoRate, (float) a.lfoWave, (float) a.lfoSync, (float) a.lfoLength, a.mix1, a.mixPulse, a.mixXor, a.mixNoise, a.mix2,
+                            a.cut, a.reso, a.rungFilter, a.lfoFilter, (float) a.play, a.glide, a.attack, a.release, (float) a.jack, a.scGain, a.decay, a.reverb, a.grit, a.level };
+        const float y[] = { b.pitch1, b.fine1, (float) b.keys1, (float) b.wave, b.xfade, b.cross1, b.lfo1, b.rung1, b.pitch2, b.fine2, (float) b.keys2, b.fold, b.overtones, b.cross2, b.lfo2, b.rung2,
+                            b.offset, (float) b.hold, (float) b.clock, b.lfoRate, (float) b.lfoWave, (float) b.lfoSync, (float) b.lfoLength, b.mix1, b.mixPulse, b.mixXor, b.mixNoise, b.mix2,
+                            b.cut, b.reso, b.rungFilter, b.lfoFilter, (float) b.play, b.glide, b.attack, b.release, (float) b.jack, b.scGain, b.decay, b.reverb, b.grit, b.level };
+        static_assert (sizeof (x) == sizeof (y) && sizeof (x) / sizeof (x[0]) == kShippedControls - 2);
+        for (int k = 0; k < kShippedControls - 2; ++k)
+            if (std::fabs (x[k] - y[k]) > 2.0e-5f * std::max (1.0f, std::fabs (y[k]))) { ++wrong; std::printf ("  %s: value %d is %g, expected %g\n", presets::kInfo[i].name, k, x[k], y[k]); }
+        CHECK (proc.getCurrentProgram() == i && proc.shownPreset() == i, "preset %d is the one shown", i);
+    }
+    CHECK (wrong == 0, "%d preset values wrong", wrong);
+    CHECK (touched == 0, "%d presets touched Restart with Play or Quality", touched);
+
+    // The panel's menu: the same list; it follows Logic's own list; the one shown can be chosen again
+    std::unique_ptr<juce::AudioProcessorEditor> edBase (proc.createEditor());
+    auto& panel = dynamic_cast<ColinAudioProcessorEditor*> (edBase.get())->getPanel();
+    auto& menu = panel.getPresetMenu();
+    CHECK (menu.getNumItems() == proc.getNumPrograms(), "%d entries in the Preset menu", menu.getNumItems());
+    for (int i = 0; i < proc.getNumPrograms(); ++i)
+    {
+        CHECK (menu.getItemText (i).startsWith (proc.getProgramName (i)), "menu entry %d: %s", i, menu.getItemText (i).toRawUTF8());
+        proc.setCurrentProgram (i); panel.tickNow();
+        CHECK (menu.getTextWhenNothingSelected() == menu.getItemText (i), "the menu follows Logic's list (%d)", i);
+        checkTexts (panel, presets::kInfo[i].name);
+        set (proc, "cut", 0.9f);
+        for (int time = 0; time < 2; ++time)
+        {
+            menu.setSelectedId (i + 1, juce::sendNotificationSync);
+            CHECK (std::fabs (proc.readParams().cut - presets::get (i).cut) < 1.0e-5f && menu.getTextWhenNothingSelected() == menu.getItemText (i) && menu.getSelectedId() == 0, "choosing %d, time %d", i, time + 1);
+            set (proc, "cut", 0.77f);
+        }
+    }
+    CHECK (menu.getItemText (17).endsWith ("with Furious Bongos"), "an entry made for another plugin says so: %s", menu.getItemText (17).toRawUTF8());
+
+    // Chosen at any moment, also with Logic stopped, after any other sound, a preset begins with the same pattern
+    int unlike = 0;
+    for (int i : { 5, 6, 7, 9, 12 })
+    {
+        std::vector<int> first;
+        for (int time = 0; time < 5; ++time)
+        {
+            Runner r;
+            set (r.proc, "pitch2", 30.0f + 7.0f * (float) time); set (r.proc, "offset", 0.2f * (float) time);
+            r.run (17 + 41 * time);
+            r.proc.setCurrentProgram (i);
+            r.run (1);
+            auto& e = r.proc.getEngine();
+            std::vector<int> steps;
+            for (int b = 0; b < 2600; ++b) { const unsigned was = e.stepCount(); r.run (1); for (unsigned n = was; n < e.stepCount(); ++n) steps.push_back (e.stepAt (n)); }
+            steps.resize (16, -1);
+            if (time == 0) first = steps; else if (steps != first) ++unlike;
+        }
+        CHECK (std::count (first.begin(), first.end(), first[0]) < 16, "%s: a pattern, not one note", presets::kInfo[i].name);
+    }
+    CHECK (unlike == 0, "%d patterns were not the preset's own", unlike);
+
+    // Presets chosen all the time while playing
+    Runner r (48000.0, 256);
+    r.logic.playing = true;
+    for (int i = 0; i < 120; ++i) { r.proc.setCurrentProgram ((i * 8) % 21); if (i % 3 == 0) r.noteOn (50 + i % 20); r.run (7); }
+    double peak = 0; for (float x : r.out) peak = std::max (peak, (double) std::fabs (x));
+    CHECK (bounded (r.out) && peak < 0.9, "presets changed 120 times while playing: peak %.2f", peak);
+    std::printf ("presets: %d in Logic's list and on the panel, all values right, Restart and Quality left alone, the chosen one saved; loops start the same at any moment\n", proc.getNumPrograms());
+}
+
+// Projects saved by 0.1.0, opened in this version and played, against the frozen 0.1.0 engine given what 0.1.0 would have given it.
+static void testOldProjects (const juce::File& goldenDir)
+{
+    int different = 0, silent = 0;
+    constexpr int kProjects = 25;
+    for (int k = 0; k < kProjects; ++k)
+    {
+        // as 0.1.0 wrote it: the stored project itself, then others in the same form (no "preset")
+        auto xml = juce::XmlDocument::parse (goldenDir.getChildFile ("state-0.1.0.xml"));
+        if (xml == nullptr) { CHECK (false, "the stored project of 0.1.0"); return; }
+        CHECK (! xml->hasAttribute ("preset"), "0.1.0 saved no preset");
+        if (k > 0)
+        {
+            ColinAudioProcessor any;
+            std::mt19937 g (900u + (unsigned) k);
+            for (auto* p : allParams (any)) if (k > 1) p->setValueNotifyingHost (std::uniform_real_distribution<float> (0.0f, 1.0f) (g));      // project 1: just as first loaded
+            if (k > 1) { set (any, "level", 0.5f); if (k % 2 == 0) { set (any, "play", 0.0f); set (any, "mix1", 0.7f); set (any, "cut", 0.7f); } }
+            for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
+                e->setAttribute ("value", (double) realValue (param (any, e->getStringAttribute ("id").toRawUTF8())));
+        }
+        juce::MemoryBlock block;
+        juce::AudioProcessor::copyXmlToBinary (*xml, block);
+
+        const int size = k % 3 == 0 ? 256 : 512;
+        Runner r (k % 2 == 0 ? 48000.0 : 44100.0, size, true);
+        if (k % 4 == 3) { r.proc.setCurrentProgram (1 + k % 20); r.run (9); }                    // something else was loaded before
+        r.proc.setStateInformation (block.getData(), (int) block.getSize());
+        CHECK (r.proc.shownPreset() == -1, "a project from 0.1.0 shows Custom");
+        r.proc.prepareToPlay (r.rate, size);
+        r.out.clear(); r.clock = 0;
+        r.sideSignal = [] (long i) { return 0.6f * (float) std::sin (0.013 * (double) i) * (float) ((i / 9000) % 2); };
+
+        const Params p = r.proc.readParams();
+        static_assert (sizeof (Params) == sizeof (colin010::Params));
+        colin010::Params q; std::memcpy (static_cast<void*> (&q), &p, sizeof (q));
+        auto old = std::make_unique<colin010::Engine>();
+        old->setParams (q); old->prepare (r.rate);
+        std::vector<float> want, side ((size_t) size), l ((size_t) size), rr ((size_t) size);
+        double quarters = 0; bool was = false;
+        for (int b = 0; b < 500; ++b)
+        {
+            const bool playing = (b / 120) % 2 == 1;
+            r.logic.playing = playing;
+            if (b % 60 == 10) r.noteOn (48 + (b / 60) * 3, 100);
+            if (b % 60 == 45) r.noteOff (48 + (b / 60) * 3, 200);
+            r.run (1);
+            for (int i = 0; i < size; ++i) side[(size_t) i] = r.sideSignal ((long) b * size + i);
+            if (playing && ! was && q.restart) old->restart (true);
+            was = playing;
+            old->setTransport (playing, 120.0, quarters, 4.0);
+            int at = 0;
+            auto until = [&] (int to) { float* o[2] = { l.data() + at, rr.data() + at }; old->process (o, 2, to - at, side.data() + at); at = to; };
+            if (b % 60 == 10) { until (100); old->noteOn (48 + (b / 60) * 3); }
+            if (b % 60 == 45) { until (200); old->noteOff (48 + (b / 60) * 3); }
+            until (size);
+            if (playing) quarters += 120.0 / 60.0 * size / r.rate;
+            for (int i = 0; i < size; ++i) { want.push_back (l[(size_t) i]); want.push_back (rr[(size_t) i]); }
+        }
+        if (r.out != want) { ++different; std::printf ("  project %d differs\n", k); }
+        if (rmsOf (want) < 1.0e-4) ++silent;
+    }
+    CHECK (different == 0, "%d of %d projects from 0.1.0 sound different", different, kProjects);
+    CHECK (silent < 6, "%d of them are silent", silent);
+
+    // and the panel says Custom
+    ColinAudioProcessor proc;
+    auto xml = juce::XmlDocument::parse (goldenDir.getChildFile ("state-0.1.0.xml"));
+    juce::MemoryBlock block;
+    juce::AudioProcessor::copyXmlToBinary (*xml, block);
+    std::unique_ptr<juce::AudioProcessorEditor> edBase (proc.createEditor());
+    auto& panel = dynamic_cast<ColinAudioProcessorEditor*> (edBase.get())->getPanel();
+    CHECK (panel.getPresetMenu().getTextWhenNothingSelected() == "Init", "a fresh panel shows Init");
+    proc.setStateInformation (block.getData(), (int) block.getSize());
+    panel.tickNow();
+    CHECK (panel.getPresetMenu().getTextWhenNothingSelected() == "Custom", "a project from 0.1.0 shows Custom on the panel");
+    std::printf ("old projects: %d projects saved by 0.1.0 play sample for sample as on the frozen 0.1.0 engine; the menu says Custom\n", kProjects);
+}
+
 // ------------------------------------------------------------------------------------------------ 7. drawing cost
 
 // What is timed as "the live update" is exactly what the timer asks to have redrawn while it plays: the rungler and
@@ -717,6 +901,7 @@ static void writeSnapshots (const juce::File& dir)
       set (r.proc, "decay", 1.0f); set (r.proc, "wave", 11.0f); set (r.proc, "fold", 0.9f); set (r.proc, "quality", 2.0f);
       r.noteOn (55); shoot (r, "panel-everything-on-150.png", 3); }
     { Runner r; shoot (r, "panel-first-load-75.png", 0); }
+    { Runner r; r.proc.setCurrentProgram (17); shoot (r, "panel-preset-150.png", 3); }
 }
 
 int main (int argc, char** argv)
@@ -736,6 +921,8 @@ int main (int argc, char** argv)
     }
     testSavedProjects (goldenDir);
     testInit();
+    testPresets();
+    testOldProjects (goldenDir);
     testDroneAndBounce();
     testInputs();
     testPanel();

@@ -5,6 +5,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <colin/Engine.h>
+#include <colin/Presets.h>
 #include "Parameters.h"
 #include <array>
 #include <limits>
@@ -30,11 +31,15 @@ public:
     // It drones: Logic must never decide that it has finished.
     double getTailLengthSeconds() const override { return std::numeric_limits<double>::infinity(); }
 
-    // Programs = the Preset menu. Only "Init" for now: every control at its default, except Restart with Play and Quality.
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
+    // Programs = the Preset menu and Logic's own list (the engine's Presets.h). A preset sets every control except Restart
+    // with Play and Quality, and then starts from the beginning, so that its pattern is always the same one.
+    int getNumPrograms() override { return colin::presets::kNumPresets; }
+    int getCurrentProgram() override { return juce::jmax (0, presetShown.load()); }
     void setCurrentProgram (int) override;
-    const juce::String getProgramName (int) override { return "Init"; }
+    const juce::String getProgramName (int i) override
+    {
+        return i >= 0 && i < getNumPrograms() ? juce::String (colin::presets::kInfo[i].name) : juce::String();
+    }
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -43,6 +48,8 @@ public:
     juce::AudioProcessorValueTreeState& getValueTreeState() { return apvts; }
     colin::Params readParams() const;                                  // what the engine is given
     colin::Engine& getEngine() { return engine; }
+    // The preset chosen last (saved with the project), or -1 for a project from before there were presets ("Custom").
+    int shownPreset() const { return presetShown.load(); }
 
     // The panel's zoom (saved with the project). Index into kZooms.
     static constexpr int kNumZooms = 5;
@@ -57,7 +64,8 @@ private:
 
     juce::AudioProcessorValueTreeState apvts;
     colin::Engine engine;
-    std::atomic<int> zoom { kDefaultZoom };
+    std::atomic<int> zoom { kDefaultZoom }, presetShown { 0 };
+    std::atomic<bool> startOver { false };               // a preset has been chosen: the next block starts from the beginning
     juce::AudioBuffer<float> sidechainCopy;              // the side chain, mixed to mono, before the output is written
     bool wasPlaying = false;
 

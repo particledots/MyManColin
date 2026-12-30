@@ -117,6 +117,13 @@ namespace
 
 // ================================================================================================ panel
 
+// A preset in the Preset menu; one made for another particledots plugin says which.
+static juce::String presetText (int i)
+{
+    const auto& info = colin::presets::kInfo[i];
+    return juce::String (info.name) + (info.with[0] != 0 ? juce::String::fromUTF8 (" \xc2\xb7 with ") + info.with : juce::String());
+}
+
 ColinPanel::ColinPanel (ColinAudioProcessor& p) : proc (p)
 {
     setLookAndFeel (&lnf);
@@ -143,17 +150,19 @@ ColinPanel::ColinPanel (ColinAudioProcessor& p) : proc (p)
     };
     addAndMakeVisible (zoomMenu);
 
-    // Choosing Init always works, also when Init was chosen before and the knobs have moved since: the menu goes back to
-    // "nothing chosen" and only shows the name.
+    // Choosing a preset always works, also the one shown when the knobs have moved since: the menu goes back to "nothing
+    // chosen" and only shows the name.
     presetMenu.setName ("Preset");
-    presetMenu.addItem ("Init", 1);
-    presetMenu.setTextWhenNothingSelected ("Init");
+    for (int i = 0; i < colin::presets::kNumPresets; ++i) presetMenu.addItem (presetText (i), i + 1);
+    updatePresetMenu();
     presetMenu.setBounds (76, 52, 330, 20);
     presetMenu.onChange = [this]
     {
         if (presetMenu.getSelectedId() < 1) return;
         proc.setCurrentProgram (presetMenu.getSelectedId() - 1);
         presetMenu.setSelectedId (0, juce::dontSendNotification);
+        updatePresetMenu();
+        proc.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withProgramChanged (true));
     };
     addAndMakeVisible (presetMenu);
     segs (restart, { "RESTART WITH PLAY" }, { 451, 54, McSegments::optionWidth ("RESTART WITH PLAY"), 17 }, Kind::Option);
@@ -461,9 +470,18 @@ juce::Array<juce::Rectangle<int>> ColinPanel::liveAreas() const
     return a;
 }
 
+// The preset chosen last, on the panel or in Logic's own list; "Custom" for a project saved before there were presets.
+void ColinPanel::updatePresetMenu()
+{
+    presetInMenu = proc.shownPreset();
+    presetMenu.setTextWhenNothingSelected (presetInMenu >= 0 ? presetText (presetInMenu) : juce::String ("Custom"));
+    presetMenu.repaint();
+}
+
 void ColinPanel::timerCallback()
 {
     now = proc.readParams();
+    if (proc.shownPreset() != presetInMenu) updatePresetMenu();
     {
         const auto t = qualityMenu->getItemText (qualityMenu->getSelectedItemIndex());     // "8x heavy" also on the closed menu
         if (t.isNotEmpty() && qualityMenu->getText() != t) qualityMenu->setText (t, juce::dontSendNotification);

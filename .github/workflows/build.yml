@@ -32,7 +32,7 @@ jobs:
           fi
           echo "::notice::ENGINE-TEST: $(grep -h 'engine tests:' engine-test.log | head -n 1)"
           # ctest puts "1: " in front of every line the test prints; the annotations drop it.
-          grep -hE "^([0-9]+: )?(pitch|rungler|lfo|same again|first load|safety|reverb|side chain|aliasing|clicks|cpu|fingerprint)" engine-test.log \
+          grep -hE "^([0-9]+: )?(pitch|rungler|lfo|same again|first load|safety|reverb|side chain|aliasing|clicks|cpu|presets|old sound|fingerprint)" engine-test.log \
             | sed -E 's/^[0-9]+: //' | while IFS= read -r line; do echo "::notice::ENGINE: $line"; done
 
   plugin-check:
@@ -58,7 +58,7 @@ jobs:
             exit 1
           fi
           echo "::notice::PLUGIN-CHECK: $(grep -h 'plugin checks:' plugin-check.log | head -n 1)"
-          grep -hE "^(control list|title|drawing|panel:|saved project|init|midi|first load|heavy|plugin cpu)" plugin-check.log | while IFS= read -r line; do echo "::notice::PLUGIN-CHECK: $line"; done
+          grep -hE "^(control list|title|drawing|panel:|saved project|old projects|presets|init|midi|first load|heavy|plugin cpu)" plugin-check.log | while IFS= read -r line; do echo "::notice::PLUGIN-CHECK: $line"; done
 
       - name: Pictures of the panel
         run: |
@@ -83,9 +83,11 @@ jobs:
       - name: Test, and compare Apple Silicon with Intel
         run: |
           set +e
+          OLD=engine/tests/reference/v010
           SRC="engine/tests/engine_test.cpp engine/src/Engine.cpp engine/src/Reverb.cpp engine/src/Resampler.cpp engine/src/Tables.cpp"
+          SRC="$SRC $OLD/src/Engine.cpp $OLD/src/Reverb.cpp $OLD/src/Resampler.cpp $OLD/src/Tables.cpp"
           for arch in arm64 x86_64; do
-            clang++ -arch $arch -mmacosx-version-min=11.0 -O3 -std=c++17 -ffp-contract=off -Iengine/include $SRC -o engine-test-$arch \
+            clang++ -arch $arch -mmacosx-version-min=11.0 -O3 -std=c++17 -ffp-contract=off -Iengine/include -I$OLD/include $SRC -o engine-test-$arch \
               || { echo "::error::ENGINE-MAC: does not compile for $arch"; exit 1; }
           done
           ./engine-test-arm64 > mac.log 2>&1; code=$?

@@ -61,6 +61,7 @@ private:
     void dial (const char* id, const char* name, float cx, float cy, float ring, std::function<juce::String (const colin::Params&)> text,
                bool zeroInMiddle = false);
     void updateDimming();
+    void updatePresetMenu();
     bool isDimmed (const juce::String& id) const;
 
     ColinAudioProcessor& proc;
@@ -71,6 +72,7 @@ private:
     std::vector<Live> lives;
     juce::Array<juce::Rectangle<int>> tickAreas;
     juce::ComboBox presetMenu, zoomMenu;
+    int presetInMenu = -2;                                  // the preset the menu shows now
     McMenu* qualityMenu = nullptr;
     colin::Params now;                                      // the settings as of this tick
     float outLevel = 0.0f, sideLevel = 0.0f;                // the lamps' levels (rise at once, fall gently)

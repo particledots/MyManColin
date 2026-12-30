@@ -8,7 +8,7 @@ used only to understand what the controls do.
 
 In Logic: **AU Instruments > particledots > My Man Colin** (on a Software Instrument track). It sounds as soon as it is loaded.
 
-Status: **0.1.0, milestone 1 of 2: finished. Tested in Logic on both Macs on 2026-12-29: works.** Next: milestone 2 (presets and the user guide).
+Status: **0.2.0 (20 presets), milestone 2 of 2: built, waiting for its test in Logic.** 0.1.0 (milestone 1) was tested in Logic on both Macs on 2026-12-29: works.
 
 ## Installing
 
@@ -56,10 +56,49 @@ feeds on itself.
 | **Output**: Grit, Level | Saturation, up to 30 dB of push. Level 0 dB in the middle, +12 dB at full. The last limiter is always on: untouched below -3 dB, never above -0.2 dB. |
 | Restart with Play | Whenever Logic starts playing, everything starts from the same place: the same bars bounce the same. It also ends whatever the reverb was still ringing. Off: it just goes on. |
 | Quality | Oversampling 2x / 4x (first load) / 8x heavy. |
-| Preset | Init: every control back to first load, except Restart with Play and Quality. More presets come with milestone 2. |
+| Preset | Init and 20 presets (below), also in Logic's own preset list. |
 | Zoom | 75 to 200%, saved with the project. |
 
 A control that does nothing at the moment is dimmed but still works, so it can be set up in advance.
+
+### Presets
+
+A preset sets every control, also the side chain's, except Restart with Play and Quality. It starts from the beginning when it is
+chosen, so that its pattern is always the same one (this also ends what the reverb was still ringing). All are level matched: as loud
+as Init within 1 dB. The chosen preset is saved with the project; its name stays when you turn a knob, and choosing it again loads it
+again. A project saved by 0.1.0 opens exactly as it was, and the menu says **Custom**.
+
+| Preset | What it is |
+|---|---|
+| Init | The first-load sound |
+| Long Breath | Drone: a low A and E, the filter opening and closing every 20 seconds |
+| Under the Ice | Drone: high glassy tones in a very long reverb |
+| Substation | Drone: a heavy electric hum with grit |
+| Loose Wiring | Rungler: about four steps a second, never settling |
+| Eight-Step Rut | Loop: the same eight notes, in fourths |
+| Long Way Round | Loop, in tempo: sixteen 1/16 notes in whole tones, one bar |
+| Rut for Two | Loop, in tempo: eight 1/8 notes, one bar; Osc 1 in fourths, Osc 2 in whole tones |
+| Wearing Thin | Loop of eight that now and then changes a note |
+| Stuck in the Mud | Loop: sixteen low, gritty steps that limp |
+| Aviary | Rungler: high chirps and swoops |
+| Sixteen Lies | In tempo: a new step on every 1/16, with a snapping filter |
+| Slow Procession | In tempo: one step per beat, in whole tones, big reverb |
+| Bad Cello | Play notes: slow attack, glide, vibrato |
+| Cracked Music Box | Play notes: short and glassy, the filter in triplets |
+| Between Stations | Noise: static and a whistling filter |
+| Everything at Once | Noise: both oscillators fighting, heavy grit |
+
+Made for other particledots plugins:
+
+| Preset | The other plugin | Where it goes | Its settings |
+|---|---|---|---|
+| Bongo Clock | Furious Bongos | its own instrument track, chosen in My Man Colin's Side Chain menu | preset Rolling Sevens |
+| Two Registers | 8-Bit Cyfucked | MIDI FX slot, same track | preset Solo Line |
+| Two Broken Rooms | Betongeist | Audio FX slot, same track | preset Taking Turns, then Out down 4 dB (to -1.2 dB) |
+| Backwards Choir | Anamnesis | Audio FX slot, same track | Repeats 55%, Size Sync at 1/2D, Bank A, Modifier 1, Modify at reverse 1x |
+
+These four were tried with the other plugins' real engines. Bongo Clock: every loud hit moves the rungler a few steps; Gain in the side
+chain section sets how many. Without the bongos it holds one step.
 
 ### Bounces
 
@@ -120,8 +159,10 @@ GitHub Actions builds everything on every push:
    Offset loops; the synced LFO on the beat at any block size and after a jump; 24 random settings bit for bit at any block size
    and after a restart; loudness; everything at full and wild automation of everything at seven sample rates, never above the
    limiter; the endless reverb for five minutes; all side chain jacks; aliasing; clicks; the CPU limits; and the same performance
-   as Apple Silicon and as Intel code.
-2. **Plugin-layer check** (`check/`): the control list, saved projects, Init, droning without a note, repeated bounces, MIDI,
+   as Apple Silicon and as Intel code. **The old sound**: 90 random performances against a frozen copy of the 0.1.0 engine
+   (`engine/tests/reference/v010/`, never edited), sample for sample. **The presets**: loudness, peaks, loops, the same every time.
+2. **Plugin-layer check** (`check/`): the control list, saved projects, 25 projects from 0.1.0 against the frozen 0.1.0 engine, the
+   presets on the panel and in Logic's list, Init, droning without a note, repeated bounces, MIDI,
    tempo, side chain, the panel (title, every text at many settings, no overlaps, dimming, menus), the drawing cost, automation.
 3. **macOS build**: AU and VST3, universal, ad-hoc signed; Apple's **auval** as Apple Silicon and as Intel code, and
    **pluginval** at strictness 5. Any failure makes the build red. Then the package with the shared installer (checked to be
@@ -163,4 +204,4 @@ Built with JUCE. Fonts: Marcellus and Space Grotesk (SIL Open Font License, in `
 ## Milestones
 
 1. **0.1.0**: the whole instrument with its complete control list, the real panel, the installer. Done.
-2. **0.2.0**: factory presets (some with other particledots plugins), level matched; what the first test turns up; the user guide.
+2. **0.2.0**: factory presets (some with other particledots plugins), level matched; the user guide.

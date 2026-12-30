@@ -28,6 +28,7 @@ target_compile_definitions(ColinCheck PRIVATE
 target_link_libraries(ColinCheck
     PRIVATE
         colin_engine
+        colin_engine010
         ColinFonts
         juce::juce_audio_processors
         juce::juce_gui_basics

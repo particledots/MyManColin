@@ -13,7 +13,21 @@ namespace
         McParams::play, McParams::glide, McParams::attack, McParams::release, McParams::jack, McParams::scGain,
         McParams::decay, McParams::reverb, McParams::grit, McParams::level, McParams::restart, McParams::quality };
 
-    // The two controls Init leaves alone: how the plugin runs, not how it sounds.
+    // The same list with a preset's values: what readParams would have to find.
+    std::array<float, sizeof (kIds) / sizeof (kIds[0])> valuesOf (const colin::Params& P)
+    {
+        auto b = [] (bool on) { return on ? 1.0f : 0.0f; };
+        auto i = [] (int n) { return (float) n; };
+        return { P.pitch1, P.fine1, b (P.keys1), i (P.wave), P.xfade, P.cross1, P.lfo1, P.rung1,
+                 P.pitch2, P.fine2, b (P.keys2), P.fold, P.overtones, P.cross2, P.lfo2, P.rung2,
+                 P.offset, b (P.hold), i (P.clock), P.lfoRate, i (P.lfoWave), b (P.lfoSync), i (P.lfoLength),
+                 P.mix1, P.mixPulse, P.mixXor, P.mixNoise, P.mix2,
+                 P.cut, P.reso, P.rungFilter, P.lfoFilter,
+                 i (P.play), P.glide, P.attack, P.release, i (P.jack), P.scGain,
+                 P.decay, P.reverb, P.grit, P.level, b (P.restart), i (P.quality) };
+    }
+
+    // The two controls a preset leaves alone: how the plugin runs, not how it sounds.
     bool isPlayersSetting (const juce::String& id) { return id == McParams::restart || id == McParams::quality; }
 }
 
@@ -49,12 +63,17 @@ colin::Params ColinAudioProcessor::readParams() const
     return P;
 }
 
-void ColinAudioProcessor::setCurrentProgram (int)
+void ColinAudioProcessor::setCurrentProgram (int index)
 {
-    for (auto* base : getParameters())
-        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (base))
+    index = juce::jlimit (0, getNumPrograms() - 1, index);
+    const auto values = valuesOf (colin::presets::get (index));
+    for (size_t i = 0; i < values.size(); ++i)
+        if (auto* p = apvts.getParameter (kIds[i]))
             if (! isPlayersSetting (p->paramID))
-                p->setValueNotifyingHost (p->getDefaultValue());
+                p->setValueNotifyingHost (index == 0 ? p->getDefaultValue() : p->convertTo0to1 (values[i]));
+    presetShown = index;
+    // The rungler's loops keep going round whatever was in it before. Starting over gives a preset the pattern it was made with.
+    startOver = true;
 }
 
 void ColinAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -115,7 +134,9 @@ void ColinAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     const int n = buffer.getNumSamples();
     if (numCh == 0 || n == 0) { midi.clear(); return; }
 
+    const bool begin = startOver.exchange (false);
     engine.setParams (readParams());
+    if (begin) engine.restart (true);
     followTransport();
 
     // The side chain shares memory with the output, so it is mixed to mono and put aside first.
@@ -169,6 +190,8 @@ void ColinAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("zoom", zoom.load(), nullptr);
+    if (presetShown.load() >= 0) state.setProperty ("preset", presetShown.load(), nullptr);
+    else                         state.removeProperty ("preset", nullptr);
     if (auto xml = state.createXml())
     {
         xml->setAttribute ("pluginVersion", JucePlugin_VersionString);
@@ -184,6 +207,8 @@ void ColinAudioProcessor::setStateInformation (const void* data, int sizeInBytes
             const auto tree = juce::ValueTree::fromXml (*xml);
             apvts.replaceState (tree);
             if (tree.hasProperty ("zoom")) setZoom ((int) tree["zoom"]);
+            // Opening a project never loads a preset: only its name is shown. 0.1.0 saved none: the menu then says "Custom".
+            presetShown = tree.hasProperty ("preset") ? juce::jlimit (0, getNumPrograms() - 1, (int) tree["preset"]) : -1;
         }
 }
 

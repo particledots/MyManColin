@@ -1,6 +1,8 @@
 // The engine's self-test. Every push runs it; any failure stops the build.
 
 #include "colin/Engine.h"
+#include "colin/Presets.h"
+#include "colin010/Engine.h"
 
 #include <algorithm>
 #include <chrono>
@@ -504,6 +506,198 @@ static void testClicks()
     std::printf ("clicks: 14 knobs and switches thrown while playing, worst %.1f times the steady sound (%s)\n", worst, which);
 }
 
+// ------------------------------------------------------------------------------------------------ the old sound
+
+// One performance with controls, notes, transport and side chain all moving, on either engine: the one of today or the frozen copy
+// of 0.1.0 (engine/tests/reference/v010, never edited).
+template <class E, class P>
+static Audio perform (unsigned seed, double sr)
+{
+    static_assert (sizeof (P) == sizeof (Params), "the settings are those of 0.1.0");
+    auto take = [] (const Params& p) { P q; std::memcpy (static_cast<void*> (&q), &p, sizeof (P)); return q; };
+    std::mt19937 g (seed);
+    auto e = std::make_unique<E>();
+    Params p = seed % 10 == 0 ? Params() : randomParams (g);
+    e->setParams (take (p)); e->prepare (sr);
+    Audio out, l (3000), r (3000), side (3000);
+    double quarters = 0; bool playing = false;
+    for (int i = 0; i < 60; ++i)
+    {
+        if (g() % 6 == 0) p = randomParams (g);
+        if (g() % 4 == 0) { playing = ! playing; if (playing) e->restart (g() % 2 == 0); }
+        if (g() % 3 == 0) e->noteOn (30 + (int) (g() % 60));
+        if (g() % 5 == 0) e->noteOff (30 + (int) (g() % 60));
+        if (g() % 9 == 0) e->allNotesOff();
+        if (g() % 7 == 0) e->pitchBend (-2.0f + (float) (g() % 400) * 0.01f);
+        const int n = 1 + (int) (g() % 3000);
+        for (int k = 0; k < n; ++k) side[(size_t) k] = (float) (g() % 2000) * 0.001f - 1.0f;
+        e->setParams (take (p));
+        e->setTransport (playing, 97.0, quarters, 4.0);
+        float* o[2] = { l.data(), r.data() };
+        e->process (o, 2, n, i % 3 != 0 ? side.data() : nullptr);
+        if (playing) quarters += n * 97.0 / 60.0 / sr;
+        out.insert (out.end(), l.begin(), l.begin() + n);
+        out.insert (out.end(), r.begin(), r.begin() + n);
+    }
+    return out;
+}
+
+static void testOldSound()
+{
+    constexpr int kRuns = 90;
+    int different = 0, quiet = 0; size_t samples = 0;
+    for (unsigned i = 0; i < kRuns; ++i)
+    {
+        const double sr = i % 3 == 0 ? 44100.0 : (i % 3 == 1 ? 48000.0 : 96000.0);
+        const Audio a = perform<Engine, Params> (i, sr), b = perform<colin010::Engine, colin010::Params> (i, sr);
+        samples += a.size();
+        if (a.size() != b.size() || std::memcmp (a.data(), b.data(), a.size() * sizeof (float)) != 0) ++different;
+        if (peakOf (a) < 1.0e-4) ++quiet;
+    }
+    CHECK (different == 0, "%d of %d performances differ from 0.1.0", different, kRuns);
+    CHECK (quiet < kRuns / 5, "%d performances are silent", quiet);
+    std::printf ("old sound: %d performances (%.1f million samples) on the frozen 0.1.0 engine: %d differ\n", kRuns, (double) samples * 1.0e-6, different);
+}
+
+// ------------------------------------------------------------------------------------------------ presets
+
+// Loudness as in ITU-R BS.1770 (LUFS): two filters, blocks of 0.4 s, quiet blocks left out.
+static double loudness (const Audio& l, const Audio& r, double sr)
+{
+    struct Biquad { double b0, b1, b2, a1, a2; };
+    const double pi = 3.14159265358979323846;
+    auto shelf = [&] { const double K = std::tan (pi * 1681.974450955533 / sr), Q = 0.7071752369554196, Vh = std::pow (10.0, 3.999843853973347 / 20.0), Vb = std::pow (Vh, 0.4996667741545416), a0 = 1 + K / Q + K * K;
+        return Biquad { (Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0 }; }();
+    auto high = [&] { const double K = std::tan (pi * 38.13547087602444 / sr), Q = 0.5003270373238773, a0 = 1 + K / Q + K * K;
+        return Biquad { 1, -2, 1, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0 }; }();
+    const size_t hop = (size_t) (0.1 * sr);
+    std::vector<double> parts (l.size() / hop, 0.0);
+    for (const Audio* x : { &l, &r })
+    {
+        double s[4] = {};
+        for (size_t i = 0; i < parts.size() * hop; ++i)
+        {
+            double v = (*x)[i], y = shelf.b0 * v + s[0];
+            s[0] = shelf.b1 * v - shelf.a1 * y + s[1]; s[1] = shelf.b2 * v - shelf.a2 * y;
+            v = y; y = high.b0 * v + s[2];
+            s[2] = high.b1 * v - high.a1 * y + s[3]; s[3] = high.b2 * v - high.a2 * y;
+            parts[i / hop] += y * y / (double) hop;
+        }
+    }
+    auto lufs = [] (double p) { return -0.691 + 10.0 * std::log10 (p + 1.0e-12); };
+    std::vector<double> blocks;
+    for (size_t i = 0; i + 4 <= parts.size(); ++i) blocks.push_back (0.25 * (parts[i] + parts[i + 1] + parts[i + 2] + parts[i + 3]));
+    auto mean = [&] (double above) { double a = 0; int n = 0; for (double b : blocks) if (lufs (b) > above) { a += b; ++n; } return n > 0 ? a / n : 0.0; };
+    return lufs (mean (lufs (mean (-70.0)) - 10.0));
+}
+
+struct Heard { Audio l, r; std::vector<int> steps; double lufs = 0; };
+
+// A preset played the way it is meant to be: by itself, by a slow line of notes, or with hits in the side chain. Tempo 100.
+static Heard hear (int index, double seconds, double sr = 48000.0, int quality = 1)
+{
+    Params keep; keep.quality = quality;
+    const Params p = presets::get (index, keep);
+    const int how = presets::kInfo[index].playedBy;
+    Rig g (p, sr);
+    Heard h;
+    static const int line[] = { 60, 63, 67, 65, 62, 58, 60, 55 };
+    const int block = 64, total = (int) (seconds * sr);
+    Audio side ((size_t) block);
+    int beat = -1;
+    for (int at = 0; at + block <= total; at += block)
+    {
+        const double quarters = at * 100.0 / 60.0 / sr;
+        g.e.setTransport (true, 100.0, quarters, 4.0);
+        if (how == presets::PlayedByNotes && (int) (quarters / 2) != beat)
+        {
+            const int before = beat; beat = (int) (quarters / 2);
+            g.e.noteOn (line[beat % 8]);
+            if (before >= 0) g.e.noteOff (line[before % 8]);
+        }
+        for (int i = 0; i < block; ++i)          // a drum of 90 Hz, six hits a second
+        {
+            const double t = std::fmod ((at + i) / sr, 1.0 / 6.0);
+            side[(size_t) i] = 0.6f * (float) (std::exp (-t * 30.0) * std::sin (2.0 * 3.14159265 * 90.0 * t));
+        }
+        const unsigned was = g.e.stepCount();
+        g.run (block, how == presets::PlayedBySideChain ? side.data() : nullptr, block);
+        for (unsigned n = was; n < g.e.stepCount(); ++n) h.steps.push_back (g.e.stepAt (n));
+    }
+    h.l.swap (g.l); h.r.swap (g.r);
+    h.lufs = loudness (h.l, h.r, sr);
+    return h;
+}
+
+static void testPresets()
+{
+    using namespace presets;
+    CHECK (kNumPresets == 21, "%d presets", kNumPresets);
+    const Params init, zero = get (0);
+    CHECK (std::memcmp (&init.pitch1, &zero.pitch1, sizeof (float) * 2) == 0 && init.wave == zero.wave && init.level == zero.level && init.decay == zero.decay, "the first is the first-load sound");
+    const double want = hear (0, 40).lufs;
+    double worst = 0, worstElsewhere = 0, top = 0; const char* which = "";
+    int others = 0;
+    for (int i = 0; i < kNumPresets; ++i)
+    {
+        const Info& info = kInfo[i];
+        for (int j = 0; j < i; ++j) CHECK (std::string (info.name) != kInfo[j].name, "two presets called %s", info.name);
+        if (info.with[0] != 0) ++others;
+        Params keep; keep.restart = false; keep.quality = 2;
+        const Params p = get (i, keep);
+        CHECK (! p.restart && p.quality == 2, "%s leaves Restart with Play and Quality alone", info.name);
+        CHECK (p.keys1 == (info.playedBy == PlayedByNotes) && (p.jack == JackClock) == (info.playedBy == PlayedBySideChain) && (p.jack == JackOff || p.jack == JackClock), "%s: what plays it", info.name);
+
+        const Heard h = hear (i, 40);
+        CHECK (finite (h.l) && finite (h.r), "%s stays a number", info.name);
+        const double off = std::fabs (h.lufs - want), peak = std::max (peakOf (h.l), peakOf (h.r));
+        if (off > worst) { worst = off; which = info.name; }
+        top = std::max (top, peak);
+        CHECK (off < 1.0, "%s: %.1f LUFS, Init %.1f", info.name, h.lufs, want);
+        CHECK (peak < 0.708, "%s stays below the last limiter (%.2f)", info.name, peak);
+        bool moves = false; for (int s : h.steps) moves = moves || s != h.steps.front();
+        CHECK (h.steps.size() > 40 && moves, "%s: the rungler runs (%d steps)", info.name, (int) h.steps.size());
+        // the same sound again, whatever was played before
+        const Heard again = hear (i, 3);
+        CHECK (std::equal (again.l.begin(), again.l.end(), h.l.begin()), "%s is the same again", info.name);
+        // at another sample rate and Quality
+        for (const auto& [sr, q] : { std::pair<double, int> { 44100.0, 2 }, { 96000.0, 0 } })
+        {
+            const double d = std::fabs (hear (i, 20, sr, q).lufs - hear (i, 20).lufs);
+            worstElsewhere = std::max (worstElsewhere, d);
+            CHECK (d < 1.5, "%s at %.0f Hz, Quality %d: %.1f dB off", info.name, sr, q, d);
+        }
+        // the loops go round exactly
+        const int round = p.offset <= -1.0f ? 8 : (p.offset >= 1.0f ? 16 : 0);
+        if (round > 0)
+        {
+            int wrong = 0;
+            for (size_t k = (size_t) round; k < h.steps.size(); ++k) if (h.steps[k] != h.steps[k - (size_t) round]) ++wrong;
+            CHECK (wrong == 0, "%s: a loop of %d steps (%d wrong)", info.name, round, wrong);
+        }
+        if (std::string (info.name) == "Wearing Thin")
+        {
+            int changed = 0;
+            for (size_t k = 8; k < h.steps.size(); ++k) if (h.steps[k] != h.steps[k - 8]) ++changed;
+            CHECK (changed > 0 && changed < (int) h.steps.size() / 2, "%s: %d of %d steps differ from the round before", info.name, changed, (int) h.steps.size());
+        }
+        if (info.playedBy == PlayedByNotes && p.play == PlayNotes)
+        {
+            Rig g (p); g.seconds (1);
+            CHECK (peakOf (g.l) < 1.0e-3, "%s waits for a note", info.name);
+        }
+    }
+    CHECK (others >= 4, "%d presets for other plugins", others);
+    // from one to the next while playing: no louder than either, no click far above the sharpest of the presets
+    double steady = 0;
+    for (int i = 0; i < kNumPresets; ++i) { Rig g (get (i)); g.e.noteOn (60); g.seconds (1.5); steady = std::max (steady, sharpest (g.l, 0)); }
+    Rig g (get (0)); g.e.noteOn (60); g.seconds (1);
+    for (int i = 0; i < 3 * kNumPresets; ++i) { g.p = get ((i * 8) % kNumPresets); g.e.setParams (g.p); g.e.restart (true); g.run (9001); }
+    CHECK (sharpest (g.l, 0) < 1.5 * steady + 0.02 && peakOf (g.l) < 0.75, "changing presets: sharpest %.3f (steady %.3f), peak %.2f", sharpest (g.l, 0), steady, peakOf (g.l));
+    std::printf ("presets: %d, loudness within %.2f dB of Init (%s), within %.2f dB of that at other rates and Qualities, highest peak %.2f; the loops repeat exactly\n",
+                 kNumPresets, worst, which, worstElsewhere, top);
+}
+
 // ------------------------------------------------------------------------------------------------ CPU
 
 static double cpu (const Params& p)
@@ -551,6 +745,8 @@ int main (int argc, char** argv)
     testSideChain();
     testAliasing();
     testClicks();
+    testOldSound();
+    testPresets();
     testCpu();
     printFingerprint();
     std::printf ("engine tests: %d checks, %d failed\n", checks, failures);

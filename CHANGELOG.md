@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — milestone 2 (not yet tested in Logic)
+
+- 20 factory presets beside Init, on the panel and in Logic's own list: drones, rungler patterns, five loops, tempo-synced, playable and
+  noisy ones, and four made for Furious Bongos, 8-Bit Cyfucked, Betongeist and Anamnesis. All as loud as Init within 1 dB.
+- A preset never changes Restart with Play or Quality. It starts from the beginning when it is chosen.
+- The chosen preset is saved with the project. Projects saved by 0.1.0 open as they were and say Custom.
+- The sound engine and the 44 controls are unchanged: checked against a frozen copy of the 0.1.0 engine.
+
 ## 0.1.0 — milestone 1 (tested in Logic on both Macs 2026-12-29: works)
 
 - The whole instrument: Osc 1 (16 waves, X-fade), Osc 2 (Fold, Overtones), each bent by the other, the LFO and the rungler.
